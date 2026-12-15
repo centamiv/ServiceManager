@@ -88,9 +88,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
         foreach (var group in _config.Groups)
         {
             var root = new ToolStripMenuItem(group.Name);
-            var start = new ToolStripMenuItem("Start", null, (_, _) => _ = RunAsync(group, GroupAction.Start));
-            var restart = new ToolStripMenuItem("Restart", null, (_, _) => _ = RunAsync(group, GroupAction.Restart));
-            var stop = new ToolStripMenuItem("Stop", null, (_, _) => _ = RunAsync(group, GroupAction.Stop));
+            var iconSize = _menu.ImageScalingSize.Height;
+            var start = new ToolStripMenuItem("Start", IconFactory.ActionIcon(GroupAction.Start, iconSize), (_, _) => _ = RunAsync(group, GroupAction.Start));
+            var restart = new ToolStripMenuItem("Restart", IconFactory.ActionIcon(GroupAction.Restart, iconSize), (_, _) => _ = RunAsync(group, GroupAction.Restart));
+            var stop = new ToolStripMenuItem("Stop", IconFactory.ActionIcon(GroupAction.Stop, iconSize), (_, _) => _ = RunAsync(group, GroupAction.Stop));
             root.DropDownItems.AddRange([start, restart, stop]);
 
             var services = new List<(string, ToolStripMenuItem)>();
@@ -110,7 +111,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         _menu.Items.Add(new ToolStripSeparator());
-        _stopAllItem = new ToolStripMenuItem("Stop all", null, (_, _) => _ = StopAllAsync());
+        _stopAllItem = new ToolStripMenuItem("Stop all", IconFactory.ActionIcon(GroupAction.Stop, _menu.ImageScalingSize.Height), (_, _) => _ = StopAllAsync());
         _menu.Items.Add(_stopAllItem);
         _menu.Items.Add(new ToolStripMenuItem("Configure…", null, (_, _) => OpenConfiguration()) { Font = new Font(_menu.Font, FontStyle.Bold) });
         _menu.Items.Add(new ToolStripSeparator());
@@ -154,7 +155,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var busy = _busy.Contains(entry.Group);
             states.Add(state);
 
-            entry.Root.Text = $"{entry.Group.Name}  —  {StateText(state)}";
+            entry.Root.Text = $"{entry.Group.Name}";
             entry.Root.Image = IconFactory.Dot(state, dotSize);
             entry.Start.Enabled = !busy && state != GroupState.Running;
             entry.Stop.Enabled = !busy && state != GroupState.Stopped;
@@ -164,7 +165,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             {
                 if (_status.TryGetValue(name, out var info))
                 {
-                    item.Text = $"{info.DisplayName}  —  {info.StatusText}";
+                    item.Text = $"{info.DisplayName}";
                     item.Image = IconFactory.Dot(info.State, dotSize);
                     item.ToolTipText = $"Service name: {name}\nStartup type: {info.StartModeText}";
                 }

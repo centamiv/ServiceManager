@@ -26,7 +26,7 @@ internal sealed class ConfigForm : Form
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = SystemFonts.MessageBoxFont ?? Font;
-        Text = $"Service Manager {AppInfo.Version} — Configuration";
+        Text = $"Service Manager {AppInfo.Version}";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(940, 560);
@@ -93,7 +93,7 @@ internal sealed class ConfigForm : Form
 
         var servicesLabel = new Label
         {
-            Text = "Services — started from top to bottom, stopped from bottom to top:",
+            Text = "Services (started from top to bottom, stopped from bottom to top):",
             AutoSize = true,
             Margin = new Padding(3, 6, 3, 3),
         };
@@ -116,7 +116,7 @@ internal sealed class ConfigForm : Form
         _autoStartInitially = SafeIsAutoStartEnabled();
         _startWithWindows = new CheckBox
         {
-            Text = "Start Service Manager with Windows (in the system tray, no window)",
+            Text = "Start Service Manager with Windows",
             AutoSize = true,
             Checked = _autoStartInitially,
             Anchor = AnchorStyles.Left,

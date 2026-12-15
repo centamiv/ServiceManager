@@ -59,6 +59,85 @@ internal static partial class IconFactory
         return bitmap;
     }
 
+    private static readonly Dictionary<(GroupAction, int), Bitmap> ActionCache = [];
+
+    /// <summary>Menu glyphs: a green "play" triangle, a blue circular arrow and a red square.</summary>
+    public static Bitmap ActionIcon(GroupAction action, int size)
+    {
+        if (ActionCache.TryGetValue((action, size), out var cached)) return cached;
+
+        var bitmap = new Bitmap(size, size);
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            float s = size;
+
+            switch (action)
+            {
+                case GroupAction.Start:
+                {
+                    var color = ColorFor(GroupState.Running);
+                    PointF[] triangle = [new(s * 0.25f, s * 0.15f), new(s * 0.85f, s * 0.5f), new(s * 0.25f, s * 0.85f)];
+                    using var brush = new SolidBrush(color);
+                    using var pen = new Pen(ControlPaint.Dark(color, 0.1f), Math.Max(1f, s / 16f)) { LineJoin = LineJoin.Round };
+                    g.FillPolygon(brush, triangle);
+                    g.DrawPolygon(pen, triangle);
+                    break;
+                }
+                case GroupAction.Stop:
+                {
+                    var color = ColorFor(GroupState.Missing);
+                    var rect = new RectangleF(s * 0.2f, s * 0.2f, s * 0.6f, s * 0.6f);
+                    using var path = RoundedRect(rect, s * 0.1f);
+                    using var brush = new SolidBrush(color);
+                    using var pen = new Pen(ControlPaint.Dark(color, 0.1f), Math.Max(1f, s / 16f));
+                    g.FillPath(brush, path);
+                    g.DrawPath(pen, path);
+                    break;
+                }
+                case GroupAction.Restart:
+                {
+                    var color = ColorFor(GroupState.Pending);
+                    float stroke = Math.Max(1.5f, s * 0.14f);
+                    var arc = new RectangleF(s * 0.2f, s * 0.2f, s * 0.6f, s * 0.6f);
+                    using var pen = new Pen(color, stroke) { StartCap = LineCap.Round };
+                    // Open circle from the top, clockwise, leaving a gap at the top-right for the arrow head.
+                    g.DrawArc(pen, arc, -60, 300);
+
+                    // Arrow head at the end of the arc (angle -60°), pointing clockwise.
+                    double a = -60 * Math.PI / 180;
+                    float r = arc.Width / 2, cx = arc.X + r, cy = arc.Y + r;
+                    var tip = new PointF(cx + r * (float)Math.Cos(a), cy + r * (float)Math.Sin(a));
+                    float head = s * 0.26f;
+                    PointF[] arrow =
+                    [
+                        new(tip.X - head * 0.15f, tip.Y - head * 0.75f),
+                        new(tip.X + head * 0.75f, tip.Y + head * 0.15f),
+                        new(tip.X - head * 0.55f, tip.Y + head * 0.45f),
+                    ];
+                    using var brush = new SolidBrush(color);
+                    g.FillPolygon(brush, arrow);
+                    break;
+                }
+            }
+        }
+        ActionCache[(action, size)] = bitmap;
+        return bitmap;
+    }
+
+    private static GraphicsPath RoundedRect(RectangleF r, float radius)
+    {
+        var d = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(r.X, r.Y, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
     public static Bitmap DrawDatabase(int size, Color color)
     {
         var bitmap = new Bitmap(size, size);
