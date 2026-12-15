@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"          # e.g. v1.0.0, v1.2.3-beta.1
+  workflow_dispatch:   # manual run: builds a test installer without publishing a release
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Compute version from tag
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $version = "${{ github.ref_name }}" -replace '^[vV]', ''
+          } else {
+            $version = "0.0.${{ github.run_number }}-dev"
+          }
+          if ($version -notmatch '^(\d+)\.(\d+)\.(\d+)') {
+            throw "Tag '${{ github.ref_name }}' is not a version. Use vMAJOR.MINOR.PATCH, e.g. v1.2.3"
+          }
+          $fileVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "fileversion=$fileVersion" >> $env:GITHUB_OUTPUT
+          Write-Host "Version: $version ($fileVersion)"
+
+      - name: Publish app
+        shell: pwsh
+        run: >
+          dotnet publish src/ServiceManager/ServiceManager.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:EnableCompressionInSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:FileVersion=${{ steps.version.outputs.fileversion }}
+          -o publish
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" | Select-Object -First 1
+          }
+          "ISCC=$($iscc.FullName)" >> $env:GITHUB_ENV
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & $env:ISCC "/DMyAppVersion=${{ steps.version.outputs.version }}" "/DMyFileVersion=${{ steps.version.outputs.fileversion }}" installer\ServiceManager.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ServiceManager-Setup-${{ steps.version.outputs.version }}
+          path: dist/*.exe
+
+      - name: Create GitHub release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.exe
+          generate_release_notes: true
+          prerelease: ${{ contains(steps.version.outputs.version, '-') }}
