@@ -57,7 +57,10 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-autostart"; StatusMsg: "Registering the startup task..."; Flags: runhidden waituntilterminated; Tasks: autostart
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent runascurrentuser
+; runascurrentuser: postinstall entries otherwise run non-elevated (as the original user), and
+; CreateProcess cannot start an exe whose manifest requires administrator rights (error 740).
+; The installer is already elevated, so the app starts without a second UAC prompt.
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#MyAppExeName}"; Flags: runhidden; RunOnceId: "StopApp"
